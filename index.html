@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Campus Portal</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --accent: #38bdf8;
+            --text: #f1f5f9;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 600px;
+            background: var(--card);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .hidden { display: none !important; }
+
+        /* Role Selection Buttons */
+        .role-selection {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+
+        .role-btn {
+            padding: 20px 40px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            border: 2px solid var(--accent);
+            background: transparent;
+            color: var(--accent);
+            border-radius: 12px;
+            transition: 0.3s;
+        }
+
+        .role-btn:hover {
+            background: var(--accent);
+            color: white;
+        }
+
+        /* Chat & Admin UI */
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: white;
+            border-radius: 8px;
+            box-sizing: border-box;
+        }
+
+        #chat-display {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #334155;
+            padding: 15px;
+            margin: 15px 0;
+            background: #020617;
+            border-radius: 8px;
+        }
+
+        .msg { margin-bottom: 10px; }
+        .user-label { color: var(--accent); font-weight: bold; }
+        .admin-label { color: #f472b6; font-weight: bold; }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #0f172a;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .nav-back {
+            cursor: pointer;
+            color: #94a3b8;
+            font-size: 0.9rem;
+            text-decoration: underline;
+            display: block;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="role-view" class="container">
+    <h1 style="text-align: center;">Welcome to AI Portal</h1>
+    <p style="text-align: center; color: #94a3b8;">Please select your role to continue</p>
+    <div class="role-selection">
+        <button class="role-btn" onclick="showAdmin()">Admin</button>
+        <button class="role-btn" onclick="showStudent()">Student</button>
+    </div>
+</div>
+
+<div id="admin-view" class="container hidden">
+    <span class="nav-back" onclick="goHome()">← Back to Role Selection</span>
+    <h2>Admin Control Panel</h2>
+    <label>API Key (Saved in session)</label>
+    <input type="password" id="admin-key" placeholder="Enter OpenAI Key">
+    
+    <label>Global System Prompt (Admin Identity)</label>
+    <textarea id="admin-prompt" rows="4">You are the official University Admin Assistant. You help students with enrollment and academic queries.</textarea>
+    
+    <button class="btn-primary" onclick="saveSettings()">Save & Use Chat</button>
+</div>
+
+<div id="chat-view" class="container hidden">
+    <span class="nav-back" onclick="goHome()">← Logout</span>
+    <h2 id="chat-title">Student Chat Console</h2>
+    <div id="chat-display"></div>
+    <div style="display: flex; gap: 10px;">
+        <input type="text" id="user-input" placeholder="Type your question...">
+        <button class="btn-primary" onclick="handleSend()">Send</button>
+    </div>
+</div>
+
+<script>
+    // Variables to store logic
+    let currentRole = "";
+
+    function showAdmin() {
+        document.getElementById('role-view').classList.add('hidden');
+        document.getElementById('admin-view').classList.remove('hidden');
+    }
+
+    function showStudent() {
+        // For Student mode, we check if Admin has set a key yet
+        const key = sessionStorage.getItem('apiKey');
+        if (!key) {
+            alert("No API key configured. Please ask an Admin to set up the portal first.");
+            return;
+        }
+        currentRole = "Student";
+        document.getElementById('chat-title').innerText = "Student Chat Console";
+        document.getElementById('role-view').classList.add('hidden');
+        document.getElementById('chat-view').classList.remove('hidden');
+    }
+
+    function saveSettings() {
+        const key = document.getElementById('admin-key').value;
+        const prompt = document.getElementById('admin-prompt').value;
+
+        if(!key) return alert("Please enter an API Key");
+
+        sessionStorage.setItem('apiKey', key);
+        sessionStorage.setItem('systemPrompt', prompt);
+        
+        currentRole = "Admin";
+        document.getElementById('chat-title').innerText = "Admin Test Console";
+        document.getElementById('admin-view').classList.add('hidden');
+        document.getElementById('chat-view').classList.remove('hidden');
+    }
+
+    function goHome() {
+        document.getElementById('admin-view').classList.add('hidden');
+        document.getElementById('chat-view').classList.add('hidden');
+        document.getElementById('role-view').classList.remove('hidden');
+    }
+
+    async function handleSend() {
+        const inputField = document.getElementById('user-input');
+        const chatDisplay = document.getElementById('chat-display');
+        const text = inputField.value;
+        
+        if(!text) return;
+
+        // Visual update
+        chatDisplay.innerHTML += `<div class="msg"><span class="user-label">${currentRole}:</span> ${text}</div>`;
+        inputField.value = "";
+
+        // API Call Logic
+        const apiKey = sessionStorage.getItem('apiKey');
+        const systemPrompt = sessionStorage.getItem('systemPrompt');
+
+        try {
+            const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${apiKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: "gpt-4o",
+                    messages: [
+                        { role: "system", content: systemPrompt },
+                        { role: "user", content: text }
+                    ]
+                })
+            });
+
+            const data = await response.json();
+            const reply = data.choices[0].message.content;
+
+            chatDisplay.innerHTML += `<div class="msg"><span class="admin-label">AI:</span> ${reply}</div>`;
+            chatDisplay.scrollTop = chatDisplay.scrollHeight;
+
+        } catch (e) {
+            chatDisplay.innerHTML += `<div style="color:red">Error calling AI. Check key.</div>`;
+        }
+    }
+</script>
+
+</body>
+</html>
